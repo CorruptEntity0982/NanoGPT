@@ -1,19 +1,31 @@
 import numpy as np
 import torch
 
-sentence = input("Enter a sentence: ")
 
-vocabulary = "\n !$&',-.3:;?ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-token_ids = [vocabulary.index(character) for character in sentence]
+class ModelConfigs:
+    vocabulary: str = "\n !$&',-.3:;?ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+    sentence = str
+    token_ids = []
+    checkpoint = torch.hub.load_state_dict_from_url(
+        "https://huggingface.co/n8cha/nanoGPT-shakespeare-char/resolve/"
+        "e1ed3c361f21bb16f3cf9060c0606beeea41de2e/pytorch_model.bin",
+        map_location="cpu",
+        weights_only=True,
+        file_name="shakespeare-nanogpt-e1ed3c3.bin",
+    )
 
-checkpoint = torch.hub.load_state_dict_from_url(
-    "https://huggingface.co/n8cha/nanoGPT-shakespeare-char/resolve/"
-    "e1ed3c361f21bb16f3cf9060c0606beeea41de2e/pytorch_model.bin",
-    map_location="cpu",
-    weights_only=True,
-    file_name="shakespeare-nanogpt-e1ed3c3.bin",
-)
-embedding_table = checkpoint["transformer.wte.weight"]  # (65, 384)
+    def __init__(self,sentence):
+        self.sentence = sentence
+        self.token_ids = [self.vocabulary.index(character) for character in sentence]
+
+    def get_token_ids(self):
+        return self.token_ids
+
+sentence = input("Enter sentence: ")
+configs = ModelConfigs(sentence)
+
+token_ids = configs.get_token_ids()
+embedding_table = configs.checkpoint["transformer.wte.weight"]  # (65, 384)
 sentence_embeddings = embedding_table[token_ids]       # (T, 384)
 
 print("Token IDs:", token_ids)
@@ -22,17 +34,17 @@ print("Embedding table shape:", embedding_table.shape)
 
 # Add one position vector to each token vector.
 T = len(token_ids)
-position_vectors = checkpoint["transformer.wpe.weight"][:T]
+position_vectors = configs.checkpoint["transformer.wpe.weight"][:T]
 x = (sentence_embeddings + position_vectors).numpy()  # (T, 384)
 
 # The first block normalizes each token before the attention projections.
 centered = x - x.mean(axis=-1, keepdims=True)
 variance = (centered ** 2).mean(axis=-1, keepdims=True)
-scale = checkpoint["transformer.h.0.ln_1.weight"].numpy()
+scale = configs.checkpoint["transformer.h.0.ln_1.weight"].numpy()
 x_norm = centered / np.sqrt(variance + 1e-5) * scale
 
 # The checkpoint stacks the query, key, and value weights along the rows.
-w_qkv = checkpoint["transformer.h.0.attn.c_attn.weight"].numpy()  # (1152, 384)
+w_qkv = configs.checkpoint["transformer.h.0.attn.c_attn.weight"].numpy()  # (1152, 384)
 w_query, w_key, w_value = np.split(w_qkv, 3, axis=0)  # (384, 384) each
 size_query = w_query.shape[0]
 size_key = w_key.shape[0]
