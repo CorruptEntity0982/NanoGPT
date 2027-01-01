@@ -34,6 +34,13 @@ x_norm = centered / np.sqrt(variance + 1e-5) * scale
 # The checkpoint stacks the query, key, and value weights along the rows.
 w_qkv = checkpoint["transformer.h.0.attn.c_attn.weight"].numpy()  # (1152, 384)
 w_query, w_key, w_value = np.split(w_qkv, 3, axis=0)  # (384, 384) each
+size_query = w_query.shape[0]
+size_key = w_key.shape[0]
+size_value = w_value.shape[0]
+
+print("Query matrix shape:", w_query.shape)
+print("Key matrix shape:", w_key.shape)
+print("Value matrix shape:", w_value.shape)
 
 num_heads = 6
 head_size = 64
